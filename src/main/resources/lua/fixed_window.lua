@@ -1,14 +1,14 @@
--- Fixed-window counter, incremented and expired in one round trip.
+-- 固定窗口计数器：自增和过期在同一个往返里完成。
 --
--- Doing INCR and EXPIRE as two client calls leaves a window where the key has
--- no TTL: if the process dies in between, the counter lives forever and that
--- account or IP is locked out permanently. One script, one atomic operation.
+-- 把 INCR 和 EXPIRE 拆成两次客户端调用，中间就有一个「key 还没带上 TTL」的窗口：
+-- 进程恰好在中间挂掉，这个计数器就永远不过期，那个账号或 IP 会被永久锁死。
+-- 一个脚本、一次原子操作。
 --
--- KEYS[1]  counter key, e.g. rl:login:acct:13800000000
--- ARGV[1]  limit, max hits per window
--- ARGV[2]  window length in milliseconds
+-- KEYS[1]  计数器 key，例如 rl:login:acct:13800000000
+-- ARGV[1]  上限，每个窗口允许的次数
+-- ARGV[2]  窗口长度，单位毫秒
 --
--- Returns {hits, ttlMs}; ttlMs is -1 when the key somehow lost its TTL.
+-- 返回 {hits, ttlMs}；ttlMs 为 -1 表示这个 key 不知怎么把 TTL 弄丢了。
 
 local key    = KEYS[1]
 local limit  = tonumber(ARGV[1])
@@ -18,7 +18,7 @@ local hits = redis.call('INCR', key)
 if hits == 1 then
     redis.call('PEXPIRE', key, window)
 elseif redis.call('PTTL', key) < 0 then
-    -- Self-heal a key that lost its expiry, otherwise it never resets.
+    -- 把丢了过期时间的 key 自愈回来，否则它永远不会重置。
     redis.call('PEXPIRE', key, window)
 end
 

@@ -4,9 +4,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The tags a caregiver could plausibly be described with. Kept in code so the
- * demo runs without a database; a real deployment loads the same shape from a
- * dictionary table with a {@code use_count} column.
+ * 一个育儿顾问身上可能出现的标签。为了 demo 不接数据库，这里硬编码在代码里；
+ * 真实部署从一张带 {@code use_count} 列的词典表加载同样形状的数据。
  */
 public final class TagDictionary {
 
@@ -35,8 +34,8 @@ public final class TagDictionary {
     }
 
     /**
-     * Canonical name wins over an alias; an alias only matches when it equals
-     * the whole candidate, never a substring — "睡" must not become 睡眠问题.
+     * 标准名优先于别名；别名必须和整个候选串完全相等才算命中，绝不做子串匹配
+     * ——「睡」不能被当成「睡眠问题」。
      */
     public static Optional<TagEntry> byExactOrAlias(String candidate) {
         if (candidate == null || candidate.isBlank()) {

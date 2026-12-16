@@ -9,14 +9,15 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import java.util.List;
 
 /**
- * Redis-backed limiter executing {@code lua/fixed_window.lua}.
+ * 执行 {@code lua/fixed_window.lua} 的 Redis 限流器。
  *
- * <p>Failure policy is the interesting part. A limiter is infrastructure; when
- * it is unreachable the choice is to fail open (let traffic through, protecting
- * availability) or closed (refuse everything, protecting the database). For a
- * login endpoint on a low-traffic product, locking every user out because Redis
- * hiccuped is the worse outcome, so this implementation fails open and logs at
- * warn level — loud enough to alert on, quiet enough not to spin.</p>
+ * <p>失败策略才是重点。限流器是基础设施；它不可达时要选一边：放行（保住可用性）
+ * 或者拒绝（保住数据库）。对一个低并发产品的登录接口来说，因为 Redis 抖一下就让
+ * 所有用户登不进去是更糟的结果，所以这里选放行，并用 warn 级别打日志——响到能告警，
+ * 又不至于刷屏。</p>
+ *
+ * <p>注意 {@code failOpen} 的默认值是 false：安全相关的开关，默认应该保守，
+ * 要放行必须显式配置。</p>
  */
 public class RedisRateLimiter implements RateLimiter {
 
@@ -50,9 +51,8 @@ public class RedisRateLimiter implements RateLimiter {
                     String.valueOf(effective.window().toMillis()));
 
             if (result == null || result.size() < 2) {
-                // A script that returns nothing means the wire format changed;
-                // treat it as an outage rather than as "allowed".
-                return onBackendFailure(ruleName, subject, effective, "empty script reply");
+                // 脚本什么都没返回，说明线上格式变了；当成故障处理，而不是当成「放行」。
+                return onBackendFailure(ruleName, subject, effective, "脚本返回为空");
             }
 
             long hits = ((Number) result.get(0)).longValue();
@@ -72,12 +72,10 @@ public class RedisRateLimiter implements RateLimiter {
     private RateLimitDecision onBackendFailure(String ruleName, String subject,
                                                RateLimitProperties.Rule rule, String reason) {
         if (props.failOpen()) {
-            log.warn("rate limiter unavailable ({}), failing OPEN for rule={} subject={}",
-                    reason, ruleName, subject);
+            log.warn("限流器不可用 ({}), 规则={} 主体={}，选择放行", reason, ruleName, subject);
             return RateLimitDecision.allow(0, rule.limit(), 0);
         }
-        log.error("rate limiter unavailable ({}), failing CLOSED for rule={} subject={}",
-                reason, ruleName, subject);
+        log.error("限流器不可用 ({}), 规则={} 主体={}，选择拒绝", reason, ruleName, subject);
         return RateLimitDecision.deny(rule.limit() + 1, rule.limit(), 1_000L);
     }
 }

@@ -4,28 +4,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Decides when a growing model reply becomes an SSE chunk.
+ * 决定「缓冲区里攒到多少才发一次 SSE 事件」。
  *
- * <p>Two triggers, whichever fires first:</p>
+ * <p>两个触发条件，谁先到算谁：</p>
  * <ul>
- *   <li><b>size</b> — {@code flushChars} characters are buffered;</li>
- *   <li><b>time</b> — {@code flushIntervalMs} passed since the previous chunk.</li>
+ *   <li><b>字符数</b> —— 攒够 {@code flushChars} 个字符；</li>
+ *   <li><b>时间</b> —— 距上次发送超过 {@code flushIntervalMs} 毫秒。</li>
  * </ul>
  *
- * <p>The time trigger is what keeps a slow model feeling alive: without it a
- * 200-character reply at 15ms per token shows nothing for three seconds and
- * then dumps everything at once.</p>
+ * <p>时间触发是必须的。只有字符触发的话，一个慢模型按 15ms/token 生成 200 字的
+ * 回复，前 3 秒界面一动不动，然后一次性糊满——用户会以为卡死了。</p>
  *
- * <p>Two things are never split across a chunk boundary:</p>
+ * <p>有两样东西绝不跨块切断：</p>
  * <ul>
- *   <li>an <b>open code fence</b> — everything from the opening ``` is held back
- *       until the closing fence arrives, so an incrementally rendering client
- *       never shows half a code block;</li>
- *   <li>the last {@code holdbackChars} characters — cheap insurance against
- *       cutting through a Markdown link or an inline span.</li>
+ *   <li><b>未闭合的代码围栏</b> —— 从 ``` 开始的内容全部扣住，等闭合再发，
+ *       否则增量渲染的前端会显示半个代码块；</li>
+ *   <li>末尾 {@code holdbackChars} 个字符 —— 便宜的保险，防止切断 Markdown
+ *       链接或行内代码。</li>
  * </ul>
  *
- * <p>No Spring, no I/O: the rules are unit-testable without a server.</p>
+ * <p>没有 Spring、没有 IO：规则可以脱离服务端做单元测试。</p>
  */
 public final class StreamChunker {
 
@@ -45,8 +43,8 @@ public final class StreamChunker {
     }
 
     /**
-     * Append freshly generated text and return whatever is safe to send now.
-     * An empty list means "keep buffering".
+     * 追加新生成的文本，返回此刻可以安全发出的内容。
+     * 返回空列表表示「继续攒着」。
      */
     public List<String> accept(String delta) {
         List<String> out = new ArrayList<>(1);
@@ -73,8 +71,7 @@ public final class StreamChunker {
     }
 
     /**
-     * Flush whatever is left: the stream is over, so a half-open fence is no
-     * longer worth waiting for.
+     * 冲刷剩余内容：流已经结束，未闭合的围栏也不值得再等了。
      */
     public List<String> finish() {
         List<String> out = new ArrayList<>(1);
@@ -91,15 +88,12 @@ public final class StreamChunker {
     }
 
     /**
-     * How far into the buffer a chunk may reach right now.
+     * 这一块最远能发到缓冲区里的哪个位置。
      *
-     * <p>Inside an open fence the limit is the fence itself. Otherwise it is the
-     * buffer minus the holdback window — unless the holdback would swallow the
-     * whole buffer, in which case there is nothing left to protect and all of it
-     * goes. Without that second rule a five-character reply would sit in the
-     * buffer until {@link #finish()}, because the holdback would always cover it.
-     * The rule only applies once a trigger has fired; between triggers nothing
-     * is sent at all.</p>
+     * <p>在未闭合的代码围栏里，上限就是围栏起点。否则上限是「缓冲区长度减去持有窗口」
+     * ——除非持有窗口会把整个缓冲区都吞掉，那说明已经没有尾巴需要保护，就整段发出去。
+     * 没有这条规则，一句 5 个字的回复会一直卡到流结束，因为持有窗口永远覆盖它。
+     * 这条规则只在触发条件已经满足后才生效；两个触发都没到时，一个字符也不发。</p>
      */
     private int sendableEnd() {
         int fenceStart = openFenceStart();
@@ -114,8 +108,7 @@ public final class StreamChunker {
     }
 
     /**
-     * Start index of the last unterminated ``` fence, or -1 when every fence in
-     * the buffer is closed.
+     * 最后一个未闭合 ``` 的起始下标；缓冲区里所有围栏都闭合了就返回 -1。
      */
     private int openFenceStart() {
         int last = buffer.lastIndexOf("```");

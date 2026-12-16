@@ -7,21 +7,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Drives one SSE conversation from a bounded pool.
+ * 用一条有界线程池驱动一次 SSE 对话。
  *
- * <p>Why a separate pool: a servlet thread that stays parked for the whole
- * model call is the most expensive thing in the request path. With Tomcat's
- * 200 threads and 20 concurrent chats, holding a container thread per stream
- * starves every unrelated endpoint. This pool caps generation work at a known
- * number and pushes the overflow back to the caller with
- * {@link ThreadPoolExecutor.CallerRunsPolicy} instead of dropping it.</p>
+ * <p>为什么要有独立的池：Servlet 线程在整个模型调用期间被占着，是请求路径上最贵的
+ * 资源。Tomcat 默认 200 个线程，20 个人同时聊天就让每个无关接口都少了 10% 的容量。
+ * 这个池把生成任务限制在已知数量内，队列满时用
+ * {@link ThreadPoolExecutor.CallerRunsPolicy} 把溢出推回调用方，而不是丢弃。</p>
  */
 @Service
 public class StreamingChatService {
@@ -58,8 +55,8 @@ public class StreamingChatService {
     public SseEmitter chat(String prompt) {
         SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT_MS);
 
-        // Every completion path has to end the emitter exactly once; the client
-        // may also disappear first, which is why the task checks the flag.
+        // 每条结束路径都必须恰好结束 emitter 一次；客户端也可能先一步消失，
+        // 所以任务里每一轮都要检查这个标志。
         AtomicInteger closed = new AtomicInteger();
         emitter.onCompletion(() -> closed.compareAndSet(0, 1));
         emitter.onTimeout(() -> {
@@ -68,7 +65,7 @@ public class StreamingChatService {
         });
         emitter.onError(e -> {
             if (closed.compareAndSet(0, 1)) {
-                log.debug("client went away before the reply finished", e);
+                log.debug("客户端在回复结束前离开了", e);
             }
         });
 
@@ -100,8 +97,8 @@ public class StreamingChatService {
                         sendEvent(emitter, "delta", payload(chunk));
                     }
                 } catch (IOException e) {
-                    // The client is gone; unwinding through the token source's
-                    // own loop is the cheapest way to stop it making calls.
+                    // 客户端已经走了。沿着 token 源自己的循环往上抛，
+                    // 是让它停止继续调用模型最便宜的办法。
                     throw new GenerationCancelled(e);
                 }
             });
@@ -114,26 +111,29 @@ public class StreamingChatService {
             closed.compareAndSet(0, 1);
             emitter.complete();
         } catch (GenerationCancelled e) {
-            log.debug("generation cancelled after {} chars", chunker.fullText().length());
+            log.debug("生成在 {} 个字符处被取消", chunker.fullText().length());
             closed.compareAndSet(0, 1);
             emitter.complete();
         } catch (IOException e) {
-            log.debug("write failed, client disconnected", e);
+            log.debug("写入失败，客户端已断开", e);
             closed.compareAndSet(0, 1);
             emitter.completeWithError(e);
         } catch (RuntimeException e) {
-            log.warn("generation failed", e);
+            log.warn("生成失败", e);
             try {
                 sendEvent(emitter, "error", "{\"message\":\"generation failed\"}");
             } catch (IOException ignored) {
-                // the socket is already gone; nothing left to tell the client
+                // socket 已经没了，没什么可以再告诉客户端的
             }
             closed.compareAndSet(0, 1);
             emitter.completeWithError(e);
         }
     }
 
-    /** Thrown from the token callback to stop generation without logging an error. */
+    /**
+     * 从 token 回调里抛出，用来终止生成，且不打日志。
+     * 不打印堆栈：这是正常业务流，不是异常。
+     */
     static final class GenerationCancelled extends RuntimeException {
         GenerationCancelled() {
             super(null, null, false, false);
@@ -149,8 +149,7 @@ public class StreamingChatService {
     }
 
     /**
-     * JSON-escape by hand: the payload is one short string and pulling Jackson
-     * into the hot loop buys nothing.
+     * 手写 JSON 转义：载荷就是一串短字符串，把 Jackson 拉进热循环没有收益。
      */
     private String payload(String chunk) {
         StringBuilder sb = new StringBuilder(chunk.length() + 16);

@@ -8,11 +8,10 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 
 /**
- * Fake model: splits a canned answer into two-character pseudo-tokens and sleeps
- * between them, which is close enough to a real provider for latency, chunking
- * and cancellation to be visible end to end.
+ * 假模型：把一段固定的答案切成两个字符一个「token」，中间随机睡一会儿。
+ * 对延迟、分块、取消这三件事的可见性来说，这已经足够像真实 provider 了。
  *
- * <p>Swap this bean for a provider adapter; nothing else has to change.</p>
+ * <p>换成真实的 provider 适配层只需要替换这个 bean，其他地方一行都不用改。</p>
  */
 @Component
 public class CannedTokenSource implements TokenSource {
@@ -45,7 +44,7 @@ public class CannedTokenSource implements TokenSource {
 
         for (int i = 0; i < cap; i += 2) {
             if (Thread.currentThread().isInterrupted()) {
-                log.debug("token source interrupted after {} characters", i);
+                log.debug("token 源在 {} 个字符处被中断", i);
                 return;
             }
             try {

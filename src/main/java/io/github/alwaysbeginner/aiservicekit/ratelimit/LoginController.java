@@ -39,14 +39,17 @@ public class LoginController {
                             "message", "尝试次数过多，请稍后再试"));
         }
 
-        // Demo only: a real endpoint verifies the password here, and the counter
-        // that matters is reset on a successful login.
+        // 仅 demo：真实接口在这里校验密码，并在登录成功后重置那个真正重要的计数器。
         return ResponseEntity.ok(Map.of(
                 "code", "OK",
                 "username", body.username(),
                 "steps", decision.steps().size()));
     }
 
+    /**
+     * 取客户端 IP。{@code X-Forwarded-For} 只取第一段——它是一串「客户端, 代理1, 代理2」，
+     * 第一段才是原始来源。
+     */
     private String clientIp(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {

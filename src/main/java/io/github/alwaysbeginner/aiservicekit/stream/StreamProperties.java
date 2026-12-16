@@ -4,18 +4,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Chunking rules for the streaming endpoint.
+ * 流式响应分块的配置项。
  *
- * <p>These are the numbers the original service settled on after tuning against
- * real model output: too many tiny SSE events waste bandwidth and make the
- * client re-render constantly, too few make the reply feel frozen.</p>
+ * <p>这几个数字是照着真实模型输出调出来的：事件太小会浪费带宽、让前端不停重绘；
+ * 太大则会让回复看起来卡住了。</p>
  *
- * @param flushChars     write a chunk once this many characters are buffered
- * @param flushIntervalMs wall-clock ceiling between two chunks
- * @param holdbackChars  characters kept back so a Markdown fence or an inline
- *                       code span is never split across two events
- * @param maxTokens      reply length cap for the canned token source
- * @param tokenDelayMs   simulated per-token latency
+ * @param flushChars      攒够这么多字符就发一块
+ * @param flushIntervalMs 距上次发送超过这么久也发一块
+ * @param holdbackChars   末尾扣住不发，防止把代码围栏或行内代码切成两半
+ * @param maxTokens       假模型的最大输出长度
+ * @param tokenDelayMs    假模型每个 token 的模拟延迟
  */
 @ConfigurationProperties(prefix = "demo.stream")
 public record StreamProperties(
@@ -28,7 +26,7 @@ public record StreamProperties(
 
     public StreamProperties {
         if (flushChars <= holdbackChars) {
-            throw new IllegalArgumentException("flushChars must exceed holdbackChars, or no chunk could ever be sent");
+            throw new IllegalArgumentException("flushChars 必须大于 holdbackChars，否则永远发不出去一块");
         }
     }
 }

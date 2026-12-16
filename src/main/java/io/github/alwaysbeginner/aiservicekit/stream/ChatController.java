@@ -19,6 +19,7 @@ public class ChatController {
 
     /**
      * {@code curl -N 'http://localhost:8080/api/chat/stream?prompt=黄疸怎么办'}
+     * <p>{@code -N} 是关掉 curl 自己的缓冲，不然看不到逐块输出。</p>
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@RequestParam(defaultValue = "你好") String prompt) {

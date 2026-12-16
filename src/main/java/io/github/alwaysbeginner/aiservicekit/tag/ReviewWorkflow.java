@@ -3,17 +3,15 @@ package io.github.alwaysbeginner.aiservicekit.tag;
 import java.util.List;
 
 /**
- * The review actions, written as a pure state transition so the rules are
- * testable without a database.
+ * 把审核动作写成纯状态迁移，这样规则不接数据库也能测。
  *
  * <ul>
- *   <li><b>APPROVE</b> — the word becomes part of the dictionary, its use_count
- *       grows, and any pending suggestion that was waiting on it is re-run.</li>
- *   <li><b>REJECT</b> — only the pending row changes. The user's tag list is
- *       untouched: the model was wrong, the caregiver was not retagged.</li>
- *   <li><b>MERGE</b> — the source word is retired (soft delete), target tags are
- *       rewritten to the canonical name, and a correction row is written so the
- *       change is explainable later.</li>
+ *   <li><b>APPROVE</b> —— 这个词进词典，use_count 增长，此前卡在这个词上的
+ *       待审候选被重跑一遍。</li>
+ *   <li><b>REJECT</b> —— 只有待审那一行变了。用户已有的标签一个都不动：
+ *       错的是模型，不是这个客户。</li>
+ *   <li><b>MERGE</b> —— 源词退休（逻辑删除），目标标签改写成标准名，同时写一条
+ *       纠正记录，让日后能解释清楚这次变化。</li>
  * </ul>
  */
 public final class ReviewWorkflow {
@@ -28,8 +26,7 @@ public final class ReviewWorkflow {
     }
 
     /**
-     * @return the follow-up that the caller should persist; empty for a reject,
-     *         which writes nothing but the status column
+     * @return 调用方需要落库的后续动作；驳回时是空的，因为它除了状态列什么都不写
      */
     public static ReviewOutcome apply(ReviewAction action, PendingTag pending, String canonicalName) {
         return switch (action) {
@@ -52,10 +49,10 @@ public final class ReviewWorkflow {
     }
 
     /**
-     * @param updated        the row to write back
-     * @param retireAliases  dictionary words to soft-delete
-     * @param corrections    audit rows, one per touched tag
-     * @param replayYours    whether pending suggestions should be re-evaluated
+     * @param updated       要回写的那一行
+     * @param retireAliases 需要逻辑删除的词典词
+     * @param corrections   审计记录，每个被改动的标签一条
+     * @param replayYours   是否要重跑等待中的候选
      */
     public record ReviewOutcome(
             PendingTag updated,

@@ -18,8 +18,8 @@ class ReviewWorkflowTest {
         var outcome = ReviewWorkflow.apply(ReviewAction.APPROVE, PENDING, "脐带护理");
 
         assertEquals(MatchStatus.MATCHED, outcome.updated().status());
-        assertTrue(outcome.retireAliases().isEmpty(), "approval retires nothing");
-        assertTrue(outcome.replayYours(), "other pending rows that used the word get re-evaluated");
+        assertTrue(outcome.retireAliases().isEmpty(), "通过动作不退休任何词");
+        assertTrue(outcome.replayYours(), "用过这个词的其它待审行会被重跑");
         assertEquals(1, outcome.corrections().size());
         assertEquals(ReviewAction.APPROVE, outcome.corrections().get(0).action());
     }
@@ -29,10 +29,10 @@ class ReviewWorkflowTest {
         var outcome = ReviewWorkflow.apply(ReviewAction.REJECT, PENDING, null);
 
         assertEquals(MatchStatus.REJECTED, outcome.updated().status());
-        assertTrue(outcome.corrections().isEmpty(), "no audit row: nothing was written to the dictionary");
+        assertTrue(outcome.corrections().isEmpty(), "没有审计记录：词典没被写过");
         assertTrue(outcome.retireAliases().isEmpty());
-        assertFalse(outcome.replayYours(), "a reject must not retrigger matching");
-        assertEquals("脐带护理", outcome.updated().name(), "the user's wording is preserved");
+        assertFalse(outcome.replayYours(), "驳回不能反过来再触发一次匹配");
+        assertEquals("脐带护理", outcome.updated().name(), "客户原本的说法保持不变");
     }
 
     @Test
@@ -40,7 +40,7 @@ class ReviewWorkflowTest {
         var outcome = ReviewWorkflow.apply(ReviewAction.MERGE, PENDING, "新生儿黄疸");
 
         assertEquals("新生儿黄疸", outcome.updated().name());
-        assertEquals(List.of("脐带护理"), outcome.retireAliases(), "the old word is soft-deleted");
+        assertEquals(List.of("脐带护理"), outcome.retireAliases(), "旧词被逻辑删除");
         assertEquals("脐带护理", outcome.corrections().get(0).from());
         assertEquals("新生儿黄疸", outcome.corrections().get(0).to());
     }

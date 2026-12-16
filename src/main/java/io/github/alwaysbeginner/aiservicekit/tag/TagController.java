@@ -23,6 +23,8 @@ public class TagController {
     /**
      * {@code curl -X POST localhost:8080/api/tags/match -H 'Content-Type: application/json'
      * -d '{"evidenceIds":["E_001","M_001"],"suggestions":[{"name":"肚子胀","confidence":0.9,"evidenceIds":["M_001"]}]}'}
+     * <p>返回里 {@code results} 是逐个候选的裁决，其余四个数字是各状态的计数，
+     * 方便一眼看出这一批里有多少要转人工。</p>
      */
     @PostMapping("/match")
     public Map<String, Object> match(@RequestBody MatchRequest request) {
@@ -49,6 +51,9 @@ public class TagController {
         return TagDictionary.all();
     }
 
+    /**
+     * @param evidenceIds 本次调用提供给模型的全部证据 id，是校验候选的边界
+     */
     public record MatchRequest(List<String> evidenceIds, List<TagSuggestion> suggestions) {
     }
 }

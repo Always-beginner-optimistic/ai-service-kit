@@ -1,0 +1,16 @@
+# 只有 Redis，没有别的。跑：docker compose up -d redis
+#
+# 不跑它也能用：加 --demo.rate-limit.store=memory 就切到进程内限流实现，
+# 适合没有 Docker 的机器和 CI。
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: ai-service-kit-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5

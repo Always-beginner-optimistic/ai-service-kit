@@ -23,7 +23,7 @@ class RateLimitTest {
         assertEquals(30, props.rule("login-ip", RULE).limit());
         assertEquals(Duration.ofMinutes(2), props.rule("login-ip", RULE).window());
         assertEquals(Duration.ofMillis(1500), props.rule("search", RULE).window());
-        assertEquals(RULE, props.rule("missing", RULE), "an unconfigured name falls back");
+        assertEquals(RULE, props.rule("missing", RULE), "没配的规则名回退到调用方给的默认值");
     }
 
     @Test
@@ -36,9 +36,9 @@ class RateLimitTest {
         assertTrue(limiter.tryAcquire("t", "acct", RULE).allowed());
 
         RateLimitDecision fourth = limiter.tryAcquire("t", "acct", RULE);
-        assertFalse(fourth.allowed(), "the fourth hit must be refused");
+        assertFalse(fourth.allowed(), "第 4 次必须被拒绝");
         assertEquals(4, fourth.hit());
-        assertTrue(fourth.retryAfterMs() > 0, "the client needs a retry hint");
+        assertTrue(fourth.retryAfterMs() > 0, "客户端需要一个重试提示");
     }
 
     @Test
@@ -48,7 +48,7 @@ class RateLimitTest {
             limiter.tryAcquire("t", "a", RULE);
         }
         assertFalse(limiter.tryAcquire("t", "a", RULE).allowed());
-        assertTrue(limiter.tryAcquire("t", "b", RULE).allowed(), "b starts from zero");
+        assertTrue(limiter.tryAcquire("t", "b", RULE).allowed(), "b 从零开始计数");
     }
 
     @Test
@@ -60,7 +60,7 @@ class RateLimitTest {
         assertFalse(limiter.tryAcquire("t", "acct", shortRule).allowed());
 
         Thread.sleep(60);
-        assertTrue(limiter.tryAcquire("t", "acct", shortRule).allowed(), "the window rolled over");
+        assertTrue(limiter.tryAcquire("t", "acct", shortRule).allowed(), "窗口翻篇了");
     }
 
     @Test
@@ -68,7 +68,7 @@ class RateLimitTest {
         assertEquals(1, RateLimitDecision.deny(11, 10, 200).retryAfterSeconds());
         assertEquals(2, RateLimitDecision.deny(11, 10, 1_001).retryAfterSeconds());
         assertEquals(0, RateLimitDecision.deny(11, 10, 500).remaining());
-        assertEquals(1, RateLimitDecision.deny(11, 10, 0).retryAfterSeconds(), "never advertise a 0s retry");
+        assertEquals(1, RateLimitDecision.deny(11, 10, 0).retryAfterSeconds(), "永远别告诉客户端「等 0 秒」");
     }
 
     @Test
@@ -77,15 +77,14 @@ class RateLimitTest {
         LoginGuard guard = new LoginGuard(limiter);
 
         for (int i = 0; i < 10; i++) {
-            assertTrue(guard.check("13800000000", "10.0.0.1").allowed(), "hit " + i);
+            assertTrue(guard.check("13800000000", "10.0.0.1").allowed(), "第 " + (i + 1) + " 次");
         }
 
         LoginGuard.Decision blocked = guard.check("13800000000", "10.0.0.1");
         assertFalse(blocked.allowed());
         assertEquals("account", blocked.rejectedBy());
 
-        // The IP dimension never ran, so a different account from the same host
-        // still passes until its own limit trips.
+        // IP 那一维根本没跑，所以同一台机器换个账号照样能过，直到它自己的额度用完。
         assertTrue(guard.check("13900000001", "10.0.0.1").allowed());
     }
 }

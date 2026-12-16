@@ -19,21 +19,26 @@ spring:
 
 demo:
   stream:
+    # 攒够 128 字符就发，或者距上次发送超过 80ms 就发，谁先到算谁
     flush-chars: 128
     flush-interval-ms: 80
+    # 永远扣住末尾 12 个字符不发，避免把半个 markdown 标记吐给前端
     holdback-chars: 12
     max-tokens: 200
     token-delay-ms: 15
   rate-limit:
-    # true: a Redis outage lets traffic through. false: it refuses everything.
-    # See RedisRateLimiter for why this endpoint chooses true.
+    # true：Redis 挂了让流量过去；false：一律拒绝。
+    # 为什么这个接口选 true，见 RedisRateLimiter 的注释。
     fail-open: true
+    # store: memory 时用进程内实现，不依赖 Redis（测试和没装 Docker 的机器走这条）
+    store: redis
     rules:
       login-account: 10/60s
       login-ip: 30/60s
       ai-chat: 120/60s
       search: 60/60s
   tag:
+    # >= 0.79 直接采纳，0.50 ~ 0.79 转人工，< 0.50 当新词
     auto-match-at: 0.79
     review-from: 0.50
 

@@ -20,13 +20,13 @@ class StreamChunkerTest {
         StreamChunker chunker = new StreamChunker(props(128, 80, 12));
 
         assertTrue(chunker.accept("黄疸怎么办").isEmpty(),
-                "neither trigger has fired yet, so nothing may go out");
+                "两个触发条件都没满足，此时不该发出任何东西");
 
         List<String> out = chunker.finish();
 
         assertEquals(1, out.size());
         assertEquals("黄疸怎么办", out.get(0),
-                "a reply shorter than the holdback window has nothing to protect");
+                "短于扣留窗口的回复没有任何可保护的后缀，整段发出");
     }
 
     @Test
@@ -34,19 +34,18 @@ class StreamChunkerTest {
         StreamChunker chunker = new StreamChunker(props(128, 10_000, 12));
         List<String> chunks = new ArrayList<>();
 
-        // 21 characters: past the fast path, far below the flush threshold, and
-        // the clock has not moved, so nothing may be sent yet.
+        // 21 个字：远没到刷新阈值，计时器也没动，所以什么都不该发出去。
         for (int i = 0; i < 21; i++) {
             chunks.addAll(chunker.accept("字"));
         }
-        assertTrue(chunks.isEmpty(), "below both triggers");
+        assertTrue(chunks.isEmpty(), "两个条件都没触发");
 
-        // Crossing 128 characters produces exactly one chunk.
+        // 跨过 128 字，正好产出一块。
         for (int i = 0; i < 110; i++) {
             chunks.addAll(chunker.accept("字"));
         }
         assertEquals(1, chunks.size());
-        assertEquals(128 - 12, chunks.get(0).length(), "the holdback tail is withheld");
+        assertEquals(128 - 12, chunks.get(0).length(), "尾部扣留的那 12 个字没发出去");
     }
 
     @Test
@@ -56,12 +55,12 @@ class StreamChunkerTest {
 
         List<String> out = new ArrayList<>(chunker.accept(head));
         assertEquals(1, out.size());
-        assertEquals("观察要点如下：", out.get(0), "the chunk stops right before the opening fence");
+        assertEquals("观察要点如下：", out.get(0), "这一块在代码围栏之前就截断了");
         assertFalse(out.get(0).contains("黄染范围"));
 
         out.clear();
         out.addAll(chunker.accept("\n```"));
-        assertTrue(String.join("", out).contains("黄染范围"), "once the fence closes the body flows");
+        assertTrue(String.join("", out).contains("黄染范围"), "围栏一闭合，体内的内容就能流出去");
     }
 
     @Test
@@ -72,7 +71,7 @@ class StreamChunkerTest {
         for (int i = 0; i < 60; i++) {
             chunks.addAll(chunker.accept("字"));
         }
-        assertTrue(chunks.isEmpty(), "60 characters is under the 64 threshold");
+        assertTrue(chunks.isEmpty(), "60 个字还没到 64 的阈值");
 
         for (int i = 0; i < 8; i++) {
             chunks.addAll(chunker.accept("字"));
@@ -81,7 +80,7 @@ class StreamChunkerTest {
             chunks.add(chunk);
         }
 
-        assertEquals(68, String.join("", chunks).length(), "finish() releases the withheld tail");
+        assertEquals(68, String.join("", chunks).length(), "finish() 会把扣留的尾巴全部放出来");
         assertEquals(chunker.fullText(), String.join("", chunks));
     }
 
@@ -95,8 +94,8 @@ class StreamChunkerTest {
         Thread.sleep(250);
 
         List<String> out = chunker.accept("再");
-        assertEquals(1, out.size(), "the time trigger fires though the size trigger never will");
-        assertEquals(26, out.get(0).length(), "31 buffered minus the 5-character holdback");
+        assertEquals(1, out.size(), "尺寸条件永远不会触发，是时间条件把它推出去的");
+        assertEquals(26, out.get(0).length(), "缓冲 31 个字，扣掉 5 字扣留");
     }
 
     @Test
@@ -104,7 +103,7 @@ class StreamChunkerTest {
         StreamChunker chunker = new StreamChunker(props(8, 10_000, 2));
         List<String> out = chunker.accept("甲```code```乙丙丁戊");
 
-        assertEquals(1, out.size(), "the fence is already closed, so the buffer may flow");
+        assertEquals(1, out.size(), "围栏已经闭合，缓冲区可以放行");
         assertTrue(out.get(0).length() > 0);
     }
 }

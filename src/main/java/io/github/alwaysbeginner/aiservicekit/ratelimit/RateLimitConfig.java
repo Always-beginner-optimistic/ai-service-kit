@@ -11,9 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Wires the Redis limiter when Redis is configured, and a process-local one
- * when {@code demo.rate-limit.store=memory} — which is what tests and a laptop
- * without Docker use.
+ * 配了 Redis 就用 Redis 实现；{@code demo.rate-limit.store=memory} 时用进程内实现
+ * ——测试和没有 Docker 的笔记本走的是这条路。
  */
 @Configuration
 public class RateLimitConfig {
@@ -33,8 +32,7 @@ public class RateLimitConfig {
     }
 
     /**
-     * Fixed-window counter in a map. A single increment is not the atomic
-     * property that matters here; the window bookkeeping is.
+     * Map 里的固定窗口计数器。单次自增的原子性不是重点，窗口的记账才是。
      */
     public static final class InMemoryRateLimiter implements RateLimiter {
 

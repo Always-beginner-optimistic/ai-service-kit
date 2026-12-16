@@ -1,11 +1,11 @@
 package io.github.alwaysbeginner.aiservicekit.tag;
 
 /**
- * One textbook tag the model is allowed to propose.
+ * 一条模型被允许提议的标签词条。
  *
- * @param name    canonical dictionary name, e.g. {@code 肠胀气}
- * @param alias   comma-free alternatives, e.g. {@code 胀气;肚子胀}
- * @param category coarse class, e.g. {@code 照护问题}
+ * @param name     词典里的标准名，例如 {@code 肠胀气}
+ * @param alias    别名，用分号分隔，例如 {@code 胀气;肚子胀}
+ * @param category 粗分类，例如 {@code 喂养照护}
  */
 public record TagEntry(String name, String alias, String category) {
 }

@@ -31,7 +31,7 @@ class TagMatcherTest {
                 new TagSuggestion("肚子胀", 0.88, List.of("M_001")), EVIDENCE);
 
         assertEquals(MatchStatus.MATCHED, r.status());
-        assertEquals("肠胀气", r.resolvedTo(), "the alias is replaced by the dictionary name");
+        assertEquals("肠胀气", r.resolvedTo(), "别名会被替换成词典里的标准名");
     }
 
     @Test
@@ -40,7 +40,7 @@ class TagMatcherTest {
                 new TagSuggestion("新生儿黄疸", 0.99, List.of("E_999")), EVIDENCE);
 
         assertEquals(MatchStatus.REJECTED, r.status());
-        assertTrue(r.reason().contains("evidence"));
+        assertTrue(r.reason().contains("证据"), "驳回原因应说明是证据问题，实际是：" + r.reason());
         assertFalse(r.countsAsTag());
     }
 
@@ -50,7 +50,7 @@ class TagMatcherTest {
                 new TagSuggestion("新生儿黄疸", 0.99, List.of()), EVIDENCE);
 
         assertEquals(MatchStatus.REJECTED, r.status());
-        assertTrue(r.reason().contains("no evidence"));
+        assertTrue(r.reason().contains("没有引用"), "实际是：" + r.reason());
     }
 
     @Test
@@ -63,27 +63,25 @@ class TagMatcherTest {
 
     @Test
     void similarButNotIdenticalNameLandsInTheReviewBand() {
-        // Four of the eight bigrams are shared, which puts the pair at ~0.71:
-        // related enough that dropping it would lose signal, different enough
-        // that a human should decide.
+        // 八个二元组里重合四个，这一对落在 ~0.71：相关到丢了可惜，
+        // 又不够像到可以让机器替人做决定。
         MatchResult r = matcher.match(
                 new TagSuggestion("新生儿黄疸日常护理", 0.71, List.of("E_002")), EVIDENCE);
 
-        assertEquals(MatchStatus.PENDING, r.status(), "scored " + r.score());
-        assertTrue(r.score() >= 0.50 && r.score() < 0.79, "should sit in the band, got " + r.score());
+        assertEquals(MatchStatus.PENDING, r.status(), "实得分 " + r.score());
+        assertTrue(r.score() >= 0.50 && r.score() < 0.79, "应落在审核带内，实际 " + r.score());
         assertEquals("新生儿黄疸", r.resolvedTo());
-        assertTrue(r.countsAsTag(), "a pending tag still attaches, it just waits for review");
+        assertTrue(r.countsAsTag(), "待审标签照样挂上去，只是等着人来确认");
     }
 
     @Test
     void aSuffixAddedToAnExactNameStillAutoMatches() {
-        // The counterweight to the review-band case above: adding 护理 to a
-        // four-character label only dilutes the vector to ~0.82, so the demo
-        // accepts it silently rather than queueing every variant forever.
+        // 上面审核带的反例：给四字标签加个「护理」，向量只稀释到 ~0.82，
+        // 所以这里直接采纳，否则每一堆变体都要排队等人。
         MatchResult r = matcher.match(
                 new TagSuggestion("新生儿黄疸护理", 0.71, List.of("E_002")), EVIDENCE);
 
-        assertEquals(MatchStatus.MATCHED, r.status(), "scored " + r.score());
+        assertEquals(MatchStatus.MATCHED, r.status(), "实得分 " + r.score());
         assertEquals("新生儿黄疸", r.resolvedTo());
     }
 
@@ -93,7 +91,7 @@ class TagMatcherTest {
                 new TagSuggestion("脐带护理", 0.64, List.of("E_001")), EVIDENCE);
 
         assertEquals(MatchStatus.NEW, r.status());
-        assertEquals("脐带护理", r.resolvedTo(), "new vocabulary keeps its own wording");
+        assertEquals("脐带护理", r.resolvedTo(), "新词保留它自己的说法");
         assertFalse(r.countsAsTag());
     }
 }

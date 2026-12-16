@@ -3,18 +3,16 @@ package io.github.alwaysbeginner.aiservicekit.stream;
 import java.util.function.Consumer;
 
 /**
- * A source of model tokens.
+ * 模型 token 的来源。
  *
- * <p>Deliberately a callback rather than something that returns a collection:
- * a real provider hands back tokens as they arrive, and an API that returns a
- * list would force the caller to buffer the whole reply before sending anything
- * — which is precisely the bug this demo is about.</p>
+ * <p>刻意做成回调式，而不是返回一个集合：真实 provider 是边生成边把 token
+ * 交回来的，一个返回 List 的接口会强迫调用方先把整段回复缓冲完才发第一个字节
+ * ——那正是这个 demo 要避免的 bug。</p>
  */
 public interface TokenSource {
 
     /**
-     * Emit tokens to {@code onToken} as they are produced. Blocking; must return
-     * promptly when the calling thread is interrupted.
+     * 边生成边把 token 交给 {@code onToken}。阻塞方法；调用线程被中断时应尽快返回。
      */
     void stream(String prompt, Consumer<String> onToken);
 }
