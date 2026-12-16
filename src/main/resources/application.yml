@@ -1,0 +1,42 @@
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 200
+
+spring:
+  application:
+    name: ai-service-kit
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+      connect-timeout: 2s
+  mvc:
+    async:
+      request-timeout: 120s
+
+demo:
+  stream:
+    flush-chars: 128
+    flush-interval-ms: 80
+    holdback-chars: 12
+    max-tokens: 200
+    token-delay-ms: 15
+  rate-limit:
+    # true: a Redis outage lets traffic through. false: it refuses everything.
+    # See RedisRateLimiter for why this endpoint chooses true.
+    fail-open: true
+    rules:
+      login-account: 10/60s
+      login-ip: 30/60s
+      ai-chat: 120/60s
+      search: 60/60s
+  tag:
+    auto-match-at: 0.79
+    review-from: 0.50
+
+logging:
+  level:
+    io.github.alwaysbeginner.aiservicekit: INFO

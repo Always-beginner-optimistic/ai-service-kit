@@ -1,0 +1,10 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+.idea/
+*.iml
+.vscode/
+*.log
+logs/
+.DS_Store
+src/main/resources/application-local.yml
+mvn-settings.xml
